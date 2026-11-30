@@ -40,11 +40,15 @@ AetherResult aether_add_constraint(AetherWorld *w,
     return AETHER_OK;
 }
 
-static int constraint_holds(const AetherWorld *w, const AetherConstraint *c,
+static int constraint_holds(const AetherConstraint *c,
                             const int64_t *trial_balances) {
     int64_t sum = 0;
     for (size_t i = 0; i < c->n_coeffs; i++) {
-        sum += (int64_t)c->coeffs[i] * trial_balances[i];
+        int64_t term;
+        if (__builtin_mul_overflow((int64_t)c->coeffs[i], trial_balances[i], &term) ||
+            __builtin_add_overflow(sum, term, &sum)) {
+            return 0;
+        }
     }
 
     switch (c->op) {
@@ -63,12 +67,14 @@ AetherResult aether_apply(AetherWorld *w, const int64_t *deltas, size_t n) {
     /* Build trial balances */
     int64_t trial[AETHER_MAX_ACCOUNTS];
     for (size_t i = 0; i < w->n_accounts; i++) {
-        trial[i] = w->accounts[i].balance + deltas[i];
+        if (__builtin_add_overflow(w->accounts[i].balance, deltas[i], &trial[i])) {
+            return AETHER_REJECTED;
+        }
     }
 
     /* Every constraint must still hold */
     for (size_t i = 0; i < w->n_constraints; i++) {
-        if (!constraint_holds(w, &w->constraints[i], trial)) {
+        if (!constraint_holds(&w->constraints[i], trial)) {
             return AETHER_REJECTED;
         }
     }
