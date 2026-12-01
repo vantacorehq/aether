@@ -1,0 +1,107 @@
+#include "aether.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "CHECK failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static int test_atomic_rejection(void) {
+    AetherWorld world;
+    aether_init(&world);
+    CHECK(aether_add_account(&world, "cash") == AETHER_OK);
+    CHECK(aether_add_account(&world, "equity") == AETHER_OK);
+
+    const int32_t coefficients[] = {1, -1};
+    CHECK(aether_add_constraint(&world, coefficients, 2, AETHER_EQ, 0) == AETHER_OK);
+
+    const int64_t valid[] = {100, 100};
+    CHECK(aether_apply(&world, valid, 2) == AETHER_OK);
+    CHECK(aether_balance(&world, 0) == 100);
+    CHECK(aether_balance(&world, 1) == 100);
+
+    const int64_t invalid[] = {1, 0};
+    CHECK(aether_apply(&world, invalid, 2) == AETHER_REJECTED);
+    CHECK(aether_balance(&world, 0) == 100);
+    CHECK(aether_balance(&world, 1) == 100);
+    CHECK(world.n_journal == 1);
+    return 0;
+}
+
+static int test_arithmetic_overflow_is_rejected(void) {
+    AetherWorld world;
+    aether_init(&world);
+    CHECK(aether_add_account(&world, "cash") == AETHER_OK);
+
+    const int64_t maximum[] = {INT64_MAX};
+    CHECK(aether_apply(&world, maximum, 1) == AETHER_OK);
+    const int64_t overflow[] = {1};
+    CHECK(aether_apply(&world, overflow, 1) == AETHER_REJECTED);
+    CHECK(aether_balance(&world, 0) == INT64_MAX);
+    CHECK(world.n_journal == 1);
+
+    const int32_t coefficient[] = {2};
+    CHECK(aether_add_constraint(&world, coefficient, 1, AETHER_EQ, 0) == AETHER_OK);
+    const int64_t unchanged[] = {0};
+    CHECK(aether_apply(&world, unchanged, 1) == AETHER_REJECTED);
+    CHECK(aether_balance(&world, 0) == INT64_MAX);
+    return 0;
+}
+
+static int test_argument_and_shape_validation(void) {
+    AetherWorld world;
+    aether_init(&world);
+    CHECK(aether_add_account(&world, "one") == AETHER_OK);
+    CHECK(aether_add_account(&world, "two") == AETHER_OK);
+
+    const int32_t coefficient[] = {1};
+    CHECK(aether_add_constraint(&world, coefficient, 0, AETHER_EQ, 0) == AETHER_BAD_ARG);
+    CHECK(aether_add_constraint(&world, coefficient, 3, AETHER_EQ, 0) == AETHER_BAD_ARG);
+    CHECK(aether_add_constraint(&world, coefficient, 1, (AetherOp)99, 0) == AETHER_BAD_ARG);
+    CHECK(aether_add_constraint(&world, NULL, 1, AETHER_EQ, 0) == AETHER_BAD_ARG);
+    CHECK(aether_apply(&world, NULL, 2) == AETHER_BAD_ARG);
+    CHECK(aether_apply(&world, coefficient, 1) == AETHER_BAD_ARG);
+    CHECK(aether_add_account(NULL, "x") == AETHER_BAD_ARG);
+    CHECK(aether_add_account(&world, NULL) == AETHER_BAD_ARG);
+
+    world.n_accounts = AETHER_MAX_ACCOUNTS + 1u;
+    CHECK(aether_apply(&world, coefficient, 2) == AETHER_BAD_ARG);
+    CHECK(aether_balance(&world, 0) == 0);
+    return 0;
+}
+
+static int test_fixed_capacity_limits(void) {
+    AetherWorld world;
+    aether_init(&world);
+    for (size_t i = 0; i < AETHER_MAX_ACCOUNTS; i++) {
+        CHECK(aether_add_account(&world, "account") == AETHER_OK);
+    }
+    CHECK(aether_add_account(&world, "overflow") == AETHER_FULL);
+
+    const int32_t coefficient[] = {0};
+    for (size_t i = 0; i < AETHER_MAX_CONSTRAINTS; i++) {
+        CHECK(aether_add_constraint(&world, coefficient, 1, AETHER_EQ, 0) == AETHER_OK);
+    }
+    CHECK(aether_add_constraint(&world, coefficient, 1, AETHER_EQ, 0) == AETHER_FULL);
+
+    const int64_t zero[AETHER_MAX_ACCOUNTS] = {0};
+    for (size_t i = 0; i < AETHER_MAX_JOURNAL; i++) {
+        CHECK(aether_apply(&world, zero, AETHER_MAX_ACCOUNTS) == AETHER_OK);
+    }
+    CHECK(aether_apply(&world, zero, AETHER_MAX_ACCOUNTS) == AETHER_FULL);
+    return 0;
+}
+
+int main(void) {
+    CHECK(test_atomic_rejection() == 0);
+    CHECK(test_arithmetic_overflow_is_rejected() == 0);
+    CHECK(test_argument_and_shape_validation() == 0);
+    CHECK(test_fixed_capacity_limits() == 0);
+    puts("AETHER tests: OK");
+    return 0;
+}
