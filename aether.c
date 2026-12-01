@@ -59,13 +59,46 @@ AetherResult aether_add_constraint(AetherWorld *w,
     return AETHER_OK;
 }
 
+static int add_overflow_i64(int64_t left, int64_t right, int64_t *out) {
+    if ((right > 0 && left > INT64_MAX - right) ||
+        (right < 0 && left < INT64_MIN - right)) {
+        return 1;
+    }
+    *out = left + right;
+    return 0;
+}
+
+static int multiply_overflow_i64(int64_t left, int64_t right, int64_t *out) {
+    if (left == 0 || right == 0) {
+        *out = 0;
+        return 0;
+    }
+    if ((left == -1 && right == INT64_MIN) ||
+        (right == -1 && left == INT64_MIN)) {
+        return 1;
+    }
+    if (left > 0) {
+        if ((right > 0 && left > INT64_MAX / right) ||
+            (right < 0 && right < INT64_MIN / left)) {
+            return 1;
+        }
+    } else {
+        if ((right > 0 && left < INT64_MIN / right) ||
+            (right < 0 && right < INT64_MAX / left)) {
+            return 1;
+        }
+    }
+    *out = left * right;
+    return 0;
+}
+
 static int constraint_holds(const AetherConstraint *c,
                             const int64_t *trial_balances) {
     int64_t sum = 0;
     for (size_t i = 0; i < c->n_coeffs; i++) {
         int64_t term;
-        if (__builtin_mul_overflow((int64_t)c->coeffs[i], trial_balances[i], &term) ||
-            __builtin_add_overflow(sum, term, &sum)) {
+        if (multiply_overflow_i64((int64_t)c->coeffs[i], trial_balances[i], &term) ||
+            add_overflow_i64(sum, term, &sum)) {
             return 0;
         }
     }
@@ -86,7 +119,7 @@ AetherResult aether_apply(AetherWorld *w, const int64_t *deltas, size_t n) {
     /* Build trial balances */
     int64_t trial[AETHER_MAX_ACCOUNTS];
     for (size_t i = 0; i < w->n_accounts; i++) {
-        if (__builtin_add_overflow(w->accounts[i].balance, deltas[i], &trial[i])) {
+        if (add_overflow_i64(w->accounts[i].balance, deltas[i], &trial[i])) {
             return AETHER_REJECTED;
         }
     }
