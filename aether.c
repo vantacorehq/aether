@@ -121,7 +121,7 @@ int64_t aether_balance(const AetherWorld *w, size_t idx) {
 
 void aether_print(const AetherWorld *w) {
     if (!world_shape_valid(w)) {
-        printf("=== AETHER world: invalid state\\n");
+        printf("=== AETHER world: invalid state\n");
         return;
     }
 
