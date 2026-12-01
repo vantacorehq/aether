@@ -3,14 +3,33 @@
 #include <stdio.h>
 #include <string.h>
 
+static int world_shape_valid(const AetherWorld *w) {
+    if (!w || w->n_accounts > AETHER_MAX_ACCOUNTS ||
+        w->n_constraints > AETHER_MAX_CONSTRAINTS ||
+        w->n_journal > AETHER_MAX_JOURNAL) {
+        return 0;
+    }
+    for (size_t i = 0; i < w->n_constraints; i++) {
+        const AetherConstraint *constraint = &w->constraints[i];
+        if (constraint->n_coeffs == 0 ||
+            constraint->n_coeffs > w->n_accounts ||
+            (constraint->op != AETHER_EQ &&
+             constraint->op != AETHER_GE &&
+             constraint->op != AETHER_LE)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 void aether_init(AetherWorld *w) {
     if (!w) return;
     memset(w, 0, sizeof(*w));
 }
 
 AetherResult aether_add_account(AetherWorld *w, const char *name) {
-    if (!w || !name) return AETHER_BAD_ARG;
-    if (w->n_accounts >= AETHER_MAX_ACCOUNTS) return AETHER_FULL;
+    if (!name || !world_shape_valid(w)) return AETHER_BAD_ARG;
+    if (w->n_accounts == AETHER_MAX_ACCOUNTS) return AETHER_FULL;
 
     AetherAccount *a = &w->accounts[w->n_accounts];
     strncpy(a->name, name, AETHER_NAME_LEN - 1);
@@ -23,8 +42,8 @@ AetherResult aether_add_account(AetherWorld *w, const char *name) {
 AetherResult aether_add_constraint(AetherWorld *w,
                                    const int32_t *coeffs, size_t n,
                                    AetherOp op, int64_t rhs) {
-    if (!w || !coeffs) return AETHER_BAD_ARG;
-    if (n == 0 || n > w->n_accounts) return AETHER_BAD_ARG;
+    if (!coeffs || !world_shape_valid(w)) return AETHER_BAD_ARG;
+    if (n == 0 || n > w->n_accounts || n > AETHER_MAX_ACCOUNTS) return AETHER_BAD_ARG;
     if (w->n_constraints >= AETHER_MAX_CONSTRAINTS) return AETHER_FULL;
     if (op != AETHER_EQ && op != AETHER_GE && op != AETHER_LE) return AETHER_BAD_ARG;
 
@@ -60,8 +79,8 @@ static int constraint_holds(const AetherConstraint *c,
 }
 
 AetherResult aether_apply(AetherWorld *w, const int64_t *deltas, size_t n) {
-    if (!w || !deltas) return AETHER_BAD_ARG;
-    if (n != w->n_accounts) return AETHER_BAD_ARG;
+    if (!deltas || !world_shape_valid(w)) return AETHER_BAD_ARG;
+    if (n != w->n_accounts || n > AETHER_MAX_ACCOUNTS) return AETHER_BAD_ARG;
     if (w->n_journal >= AETHER_MAX_JOURNAL) return AETHER_FULL;
 
     /* Build trial balances */
@@ -96,12 +115,15 @@ AetherResult aether_apply(AetherWorld *w, const int64_t *deltas, size_t n) {
 }
 
 int64_t aether_balance(const AetherWorld *w, size_t idx) {
-    if (!w || idx >= w->n_accounts) return 0;
+    if (!world_shape_valid(w) || idx >= w->n_accounts) return 0;
     return w->accounts[idx].balance;
 }
 
 void aether_print(const AetherWorld *w) {
-    if (!w) return;
+    if (!world_shape_valid(w)) {
+        printf("=== AETHER world: invalid state\\n");
+        return;
+    }
 
     printf("=== AETHER world ===\n");
     printf("Accounts (%zu):\n", w->n_accounts);
