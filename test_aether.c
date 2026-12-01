@@ -60,17 +60,18 @@ static int test_argument_and_shape_validation(void) {
     CHECK(aether_add_account(&world, "two") == AETHER_OK);
 
     const int32_t coefficient[] = {1};
+    const int64_t wrong_deltas[] = {0, 0};
     CHECK(aether_add_constraint(&world, coefficient, 0, AETHER_EQ, 0) == AETHER_BAD_ARG);
     CHECK(aether_add_constraint(&world, coefficient, 3, AETHER_EQ, 0) == AETHER_BAD_ARG);
     CHECK(aether_add_constraint(&world, coefficient, 1, (AetherOp)99, 0) == AETHER_BAD_ARG);
     CHECK(aether_add_constraint(&world, NULL, 1, AETHER_EQ, 0) == AETHER_BAD_ARG);
     CHECK(aether_apply(&world, NULL, 2) == AETHER_BAD_ARG);
-    CHECK(aether_apply(&world, coefficient, 1) == AETHER_BAD_ARG);
+    CHECK(aether_apply(&world, wrong_deltas, 1) == AETHER_BAD_ARG);
     CHECK(aether_add_account(NULL, "x") == AETHER_BAD_ARG);
     CHECK(aether_add_account(&world, NULL) == AETHER_BAD_ARG);
 
     world.n_accounts = AETHER_MAX_ACCOUNTS + 1u;
-    CHECK(aether_apply(&world, coefficient, 2) == AETHER_BAD_ARG);
+    CHECK(aether_apply(&world, wrong_deltas, 2) == AETHER_BAD_ARG);
     CHECK(aether_balance(&world, 0) == 0);
     return 0;
 }
