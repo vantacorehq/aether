@@ -3,6 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 
+static int constraint_holds(const AetherConstraint *c,
+                            const int64_t *trial_balances);
+
 static int world_shape_valid(const AetherWorld *w) {
     if (!w || w->n_accounts > AETHER_MAX_ACCOUNTS ||
         w->n_constraints > AETHER_MAX_CONSTRAINTS ||
@@ -22,13 +25,18 @@ static int world_shape_valid(const AetherWorld *w) {
             return 0;
         }
     }
+    int64_t balances[AETHER_MAX_ACCOUNTS] = {0};
+    for (size_t i = 0; i < w->n_accounts; i++) {
+        balances[i] = w->accounts[i].balance;
+    }
     for (size_t i = 0; i < w->n_constraints; i++) {
         const AetherConstraint *constraint = &w->constraints[i];
         if (constraint->n_coeffs == 0 ||
             constraint->n_coeffs > w->n_accounts ||
             (constraint->op != AETHER_EQ &&
              constraint->op != AETHER_GE &&
-             constraint->op != AETHER_LE)) {
+             constraint->op != AETHER_LE) ||
+            !constraint_holds(constraint, balances)) {
             return 0;
         }
     }
@@ -68,14 +76,22 @@ AetherResult aether_add_constraint(AetherWorld *w,
     if (w->n_constraints >= AETHER_MAX_CONSTRAINTS) return AETHER_FULL;
     if (op != AETHER_EQ && op != AETHER_GE && op != AETHER_LE) return AETHER_BAD_ARG;
 
-    AetherConstraint *c = &w->constraints[w->n_constraints];
-    memset(c->coeffs, 0, sizeof(c->coeffs));
+    AetherConstraint candidate;
+    memset(&candidate, 0, sizeof(candidate));
     for (size_t i = 0; i < n; i++) {
-        c->coeffs[i] = coeffs[i];
+        candidate.coeffs[i] = coeffs[i];
     }
-    c->n_coeffs = n;
-    c->op = op;
-    c->rhs = rhs;
+    candidate.n_coeffs = n;
+    candidate.op = op;
+    candidate.rhs = rhs;
+
+    int64_t balances[AETHER_MAX_ACCOUNTS] = {0};
+    for (size_t i = 0; i < w->n_accounts; i++) {
+        balances[i] = w->accounts[i].balance;
+    }
+    if (!constraint_holds(&candidate, balances)) return AETHER_REJECTED;
+
+    w->constraints[w->n_constraints] = candidate;
     w->n_constraints++;
     return AETHER_OK;
 }
