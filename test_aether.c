@@ -47,10 +47,17 @@ static int test_arithmetic_overflow_is_rejected(void) {
     CHECK(world.n_journal == 1);
 
     const int32_t coefficient[] = {2};
-    CHECK(aether_add_constraint(&world, coefficient, 1, AETHER_EQ, 0) == AETHER_OK);
-    const int64_t unchanged[] = {0};
-    CHECK(aether_apply(&world, unchanged, 1) == AETHER_REJECTED);
-    CHECK(aether_balance(&world, 0) == INT64_MAX);
+    CHECK(aether_add_constraint(&world, coefficient, 1, AETHER_EQ, 0) == AETHER_REJECTED);
+    CHECK(world.n_constraints == 0);
+
+    AetherWorld constrained;
+    aether_init(&constrained);
+    CHECK(aether_add_account(&constrained, "cash") == AETHER_OK);
+    CHECK(aether_add_constraint(&constrained, coefficient, 1, AETHER_EQ, 0) == AETHER_OK);
+    const int64_t overflow_term[] = {INT64_MAX};
+    CHECK(aether_apply(&constrained, overflow_term, 1) == AETHER_REJECTED);
+    CHECK(aether_balance(&constrained, 0) == 0);
+    CHECK(constrained.n_journal == 0);
     return 0;
 }
 
@@ -91,6 +98,22 @@ static int test_argument_and_shape_validation(void) {
     return 0;
 }
 
+static int test_constraint_must_hold_when_added(void) {
+    AetherWorld world;
+    aether_init(&world);
+    CHECK(aether_add_account(&world, "cash") == AETHER_OK);
+
+    const int32_t cash_only[] = {1};
+    CHECK(aether_add_constraint(&world, cash_only, 1, AETHER_GE, 1) == AETHER_REJECTED);
+    CHECK(world.n_constraints == 0);
+    CHECK(aether_add_constraint(&world, cash_only, 1, AETHER_GE, 0) == AETHER_OK);
+
+    const int64_t debit[] = {-1};
+    CHECK(aether_apply(&world, debit, 1) == AETHER_REJECTED);
+    CHECK(aether_balance(&world, 0) == 0);
+    return 0;
+}
+
 static int test_fixed_capacity_limits(void) {
     AetherWorld world;
     aether_init(&world);
@@ -117,6 +140,7 @@ int main(void) {
     CHECK(test_atomic_rejection() == 0);
     CHECK(test_arithmetic_overflow_is_rejected() == 0);
     CHECK(test_argument_and_shape_validation() == 0);
+    CHECK(test_constraint_must_hold_when_added() == 0);
     CHECK(test_fixed_capacity_limits() == 0);
     puts("AETHER tests: OK");
     return 0;
