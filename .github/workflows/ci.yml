@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compile example with strict warnings
         run: cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 aether.c example.c -o /tmp/aether-example
       - name: Run example
