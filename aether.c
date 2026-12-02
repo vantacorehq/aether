@@ -31,9 +31,14 @@ AetherResult aether_add_account(AetherWorld *w, const char *name) {
     if (!name || !world_shape_valid(w)) return AETHER_BAD_ARG;
     if (w->n_accounts == AETHER_MAX_ACCOUNTS) return AETHER_FULL;
 
+    size_t name_len = 0;
+    while (name_len < AETHER_NAME_LEN && name[name_len] != '\0') {
+        name_len++;
+    }
+    if (name_len == 0 || name_len == AETHER_NAME_LEN) return AETHER_BAD_ARG;
+
     AetherAccount *a = &w->accounts[w->n_accounts];
-    strncpy(a->name, name, AETHER_NAME_LEN - 1);
-    a->name[AETHER_NAME_LEN - 1] = '\0';
+    memcpy(a->name, name, name_len + 1);
     a->balance = 0;
     w->n_accounts++;
     return AETHER_OK;
