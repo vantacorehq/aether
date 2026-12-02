@@ -15,6 +15,7 @@ static int test_atomic_rejection(void) {
     AetherWorld world;
     aether_init(&world);
     CHECK(aether_add_account(&world, "cash") == AETHER_OK);
+    CHECK(aether_add_account(&world, "cash") == AETHER_BAD_ARG);
     CHECK(aether_add_account(&world, "equity") == AETHER_OK);
 
     const int32_t coefficients[] = {1, -1};
@@ -78,6 +79,11 @@ static int test_argument_and_shape_validation(void) {
     memset(max_name, 'y', AETHER_NAME_LEN - 1);
     max_name[AETHER_NAME_LEN - 1] = '\0';
     CHECK(aether_add_account(&world, max_name) == AETHER_OK);
+    AetherWorld corrupt;
+    aether_init(&corrupt);
+    CHECK(aether_add_account(&corrupt, "safe") == AETHER_OK);
+    memset(corrupt.accounts[0].name, 'z', AETHER_NAME_LEN);
+    CHECK(aether_add_account(&corrupt, "other") == AETHER_BAD_ARG);
 
     world.n_accounts = AETHER_MAX_ACCOUNTS + 1u;
     CHECK(aether_apply(&world, wrong_deltas, 2) == AETHER_BAD_ARG);
