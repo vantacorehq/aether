@@ -118,7 +118,9 @@ static int test_fixed_capacity_limits(void) {
     AetherWorld world;
     aether_init(&world);
     for (size_t i = 0; i < AETHER_MAX_ACCOUNTS; i++) {
-        CHECK(aether_add_account(&world, "account") == AETHER_OK);
+        char name[AETHER_NAME_LEN];
+        snprintf(name, sizeof(name), "account-%zu", i);
+        CHECK(aether_add_account(&world, name) == AETHER_OK);
     }
     CHECK(aether_add_account(&world, "overflow") == AETHER_FULL);
 
