@@ -114,6 +114,26 @@ static int test_constraint_must_hold_when_added(void) {
     return 0;
 }
 
+static int test_journal_integrity_and_late_accounts(void) {
+    AetherWorld world;
+    aether_init(&world);
+    CHECK(aether_add_account(&world, "cash") == AETHER_OK);
+
+    const int64_t first[] = {10};
+    CHECK(aether_apply(&world, first, 1) == AETHER_OK);
+
+    CHECK(aether_add_account(&world, "fees") == AETHER_OK);
+    const int64_t second[] = {0, 5};
+    CHECK(aether_apply(&world, second, 2) == AETHER_OK);
+    CHECK(aether_balance(&world, 0) == 10);
+    CHECK(aether_balance(&world, 1) == 5);
+
+    world.journal[0].deltas[0] = 9;
+    const int64_t unchanged[] = {0, 0};
+    CHECK(aether_apply(&world, unchanged, 2) == AETHER_BAD_ARG);
+    return 0;
+}
+
 static int test_fixed_capacity_limits(void) {
     AetherWorld world;
     aether_init(&world);
@@ -143,6 +163,7 @@ int main(void) {
     CHECK(test_arithmetic_overflow_is_rejected() == 0);
     CHECK(test_argument_and_shape_validation() == 0);
     CHECK(test_constraint_must_hold_when_added() == 0);
+    CHECK(test_journal_integrity_and_late_accounts() == 0);
     CHECK(test_fixed_capacity_limits() == 0);
     puts("AETHER tests: OK");
     return 0;
