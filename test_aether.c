@@ -69,6 +69,15 @@ static int test_argument_and_shape_validation(void) {
     CHECK(aether_apply(&world, wrong_deltas, 1) == AETHER_BAD_ARG);
     CHECK(aether_add_account(NULL, "x") == AETHER_BAD_ARG);
     CHECK(aether_add_account(&world, NULL) == AETHER_BAD_ARG);
+    CHECK(aether_add_account(&world, "") == AETHER_BAD_ARG);
+    char long_name[AETHER_NAME_LEN + 1];
+    memset(long_name, 'x', AETHER_NAME_LEN);
+    long_name[AETHER_NAME_LEN] = '\0';
+    CHECK(aether_add_account(&world, long_name) == AETHER_BAD_ARG);
+    char max_name[AETHER_NAME_LEN];
+    memset(max_name, 'y', AETHER_NAME_LEN - 1);
+    max_name[AETHER_NAME_LEN - 1] = '\0';
+    CHECK(aether_add_account(&world, max_name) == AETHER_OK);
 
     world.n_accounts = AETHER_MAX_ACCOUNTS + 1u;
     CHECK(aether_apply(&world, wrong_deltas, 2) == AETHER_BAD_ARG);
