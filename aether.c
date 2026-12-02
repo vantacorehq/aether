@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+static int add_overflow_i64(int64_t left, int64_t right, int64_t *out);
 static int constraint_holds(const AetherConstraint *c,
                             const int64_t *trial_balances);
 
@@ -19,12 +20,24 @@ static int world_shape_valid(const AetherWorld *w) {
             if (strcmp(w->accounts[i].name, w->accounts[j].name) == 0) return 0;
         }
     }
+    int64_t journal_balances[AETHER_MAX_ACCOUNTS] = {0};
     for (size_t i = 0; i < w->n_journal; i++) {
-        if (w->journal[i].n > w->n_accounts ||
-            w->journal[i].n > AETHER_MAX_ACCOUNTS) {
+        const AetherJournalEntry *entry = &w->journal[i];
+        if (entry->n > w->n_accounts || entry->n > AETHER_MAX_ACCOUNTS) {
             return 0;
         }
+        for (size_t j = 0; j < entry->n; j++) {
+            int64_t next_balance;
+            if (add_overflow_i64(journal_balances[j], entry->deltas[j], &next_balance)) {
+                return 0;
+            }
+            journal_balances[j] = next_balance;
+        }
     }
+    for (size_t i = 0; i < w->n_accounts; i++) {
+        if (journal_balances[i] != w->accounts[i].balance) return 0;
+    }
+
     int64_t balances[AETHER_MAX_ACCOUNTS] = {0};
     for (size_t i = 0; i < w->n_accounts; i++) {
         balances[i] = w->accounts[i].balance;
