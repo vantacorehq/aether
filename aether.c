@@ -9,6 +9,19 @@ static int world_shape_valid(const AetherWorld *w) {
         w->n_journal > AETHER_MAX_JOURNAL) {
         return 0;
     }
+    for (size_t i = 0; i < w->n_accounts; i++) {
+        const char *terminator = memchr(w->accounts[i].name, '\0', AETHER_NAME_LEN);
+        if (!terminator || terminator == w->accounts[i].name) return 0;
+        for (size_t j = 0; j < i; j++) {
+            if (strcmp(w->accounts[i].name, w->accounts[j].name) == 0) return 0;
+        }
+    }
+    for (size_t i = 0; i < w->n_journal; i++) {
+        if (w->journal[i].n > w->n_accounts ||
+            w->journal[i].n > AETHER_MAX_ACCOUNTS) {
+            return 0;
+        }
+    }
     for (size_t i = 0; i < w->n_constraints; i++) {
         const AetherConstraint *constraint = &w->constraints[i];
         if (constraint->n_coeffs == 0 ||
@@ -36,6 +49,9 @@ AetherResult aether_add_account(AetherWorld *w, const char *name) {
         name_len++;
     }
     if (name_len == 0 || name_len == AETHER_NAME_LEN) return AETHER_BAD_ARG;
+    for (size_t i = 0; i < w->n_accounts; i++) {
+        if (strcmp(name, w->accounts[i].name) == 0) return AETHER_BAD_ARG;
+    }
 
     AetherAccount *a = &w->accounts[w->n_accounts];
     memcpy(a->name, name, name_len + 1);
