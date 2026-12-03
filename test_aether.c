@@ -12,7 +12,7 @@
 } while (0)
 
 static int test_atomic_rejection(void) {
-    AetherWorld world;
+    static AetherWorld world;
     aether_init(&world);
     CHECK(aether_add_account(&world, "cash") == AETHER_OK);
     CHECK(aether_add_account(&world, "cash") == AETHER_BAD_ARG);
@@ -35,7 +35,7 @@ static int test_atomic_rejection(void) {
 }
 
 static int test_arithmetic_overflow_is_rejected(void) {
-    AetherWorld world;
+    static AetherWorld world;
     aether_init(&world);
     CHECK(aether_add_account(&world, "cash") == AETHER_OK);
 
@@ -50,7 +50,7 @@ static int test_arithmetic_overflow_is_rejected(void) {
     CHECK(aether_add_constraint(&world, coefficient, 1, AETHER_EQ, 0) == AETHER_REJECTED);
     CHECK(world.n_constraints == 0);
 
-    AetherWorld constrained;
+    static AetherWorld constrained;
     aether_init(&constrained);
     CHECK(aether_add_account(&constrained, "cash") == AETHER_OK);
     CHECK(aether_add_constraint(&constrained, coefficient, 1, AETHER_EQ, 0) == AETHER_OK);
@@ -62,7 +62,7 @@ static int test_arithmetic_overflow_is_rejected(void) {
 }
 
 static int test_argument_and_shape_validation(void) {
-    AetherWorld world;
+    static AetherWorld world;
     aether_init(&world);
     CHECK(aether_add_account(&world, "one") == AETHER_OK);
     CHECK(aether_add_account(&world, "two") == AETHER_OK);
@@ -86,7 +86,7 @@ static int test_argument_and_shape_validation(void) {
     memset(max_name, 'y', AETHER_NAME_LEN - 1);
     max_name[AETHER_NAME_LEN - 1] = '\0';
     CHECK(aether_add_account(&world, max_name) == AETHER_OK);
-    AetherWorld corrupt;
+    static AetherWorld corrupt;
     aether_init(&corrupt);
     CHECK(aether_add_account(&corrupt, "safe") == AETHER_OK);
     memset(corrupt.accounts[0].name, 'z', AETHER_NAME_LEN);
@@ -99,7 +99,7 @@ static int test_argument_and_shape_validation(void) {
 }
 
 static int test_constraint_must_hold_when_added(void) {
-    AetherWorld world;
+    static AetherWorld world;
     aether_init(&world);
     CHECK(aether_add_account(&world, "cash") == AETHER_OK);
 
@@ -115,7 +115,7 @@ static int test_constraint_must_hold_when_added(void) {
 }
 
 static int test_journal_integrity_and_late_accounts(void) {
-    AetherWorld world;
+    static AetherWorld world;
     aether_init(&world);
     CHECK(aether_add_account(&world, "cash") == AETHER_OK);
 
@@ -135,7 +135,7 @@ static int test_journal_integrity_and_late_accounts(void) {
 }
 
 static int test_fixed_capacity_limits(void) {
-    AetherWorld world;
+    static AetherWorld world;
     aether_init(&world);
     for (size_t i = 0; i < AETHER_MAX_ACCOUNTS; i++) {
         char name[AETHER_NAME_LEN];
