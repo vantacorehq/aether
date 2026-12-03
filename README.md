@@ -56,7 +56,8 @@ There is no hidden allocator behaviour, no global state, no third-party code.
 #include "aether.h"
 
 int main(void) {
-    AetherWorld w;
+    /* The fixed journal makes AetherWorld about 1.1 MiB; keep it off small stacks. */
+    static AetherWorld w;
     aether_init(&w);
 
     /* three accounts: cash, liability, equity */
@@ -131,7 +132,7 @@ Limits (compile-time, deliberately small for auditability):
 - `AETHER_MAX_CONSTRAINTS` = 64
 - `AETHER_MAX_JOURNAL`    = 4096
 
-Raise them if you need more; the code stays the same.
+The default `AetherWorld` occupies about 1.1 MiB. Prefer static or heap storage rather than a local stack variable on platforms with small default thread stacks. Raise the limits only after accounting for the resulting object size.
 
 ---
 
