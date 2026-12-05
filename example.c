@@ -2,7 +2,7 @@
 #include <stdio.h>
 
 int main(void) {
-    AetherWorld w;
+    static AetherWorld w;
     aether_init(&w);
 
     aether_add_account(&w, "cash");
