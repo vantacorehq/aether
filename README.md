@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="./banner.svg" alt="aether project banner" width="100%">
+</p>
+
+<p align="center">
   <strong>AETHER</strong>
 </p>
 
